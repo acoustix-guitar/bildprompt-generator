@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KI Bildprompt Generator</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0e0e10;--paper:#f7f6f2;--mid:#9b9b97;--border:#ddddd8;
+  --accent:#c85a1e;--accent-lo:#c85a1e12;--bg-card:#ffffff;--radius:6px;
+  --chip-off:#ebebea;
+}
+@media(prefers-color-scheme:dark){:root{
+  --ink:#f0efe9;--paper:#141412;--mid:#737370;--border:#2e2e2b;
+  --bg-card:#1c1c1a;--chip-off:#222220;
+}}
+body{background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,sans-serif;
+  font-size:15px;line-height:1.6;min-height:100vh}
+
+header{border-bottom:1px solid var(--border);padding:22px 28px 18px;
+  display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header h1{font-size:22px;font-weight:700;letter-spacing:-.3px}
+header .sub{font-size:13px;color:var(--mid)}
+
+main{max-width:880px;margin:0 auto;padding:24px 20px 80px}
+@media(max-width:600px){main{padding:16px 12px 60px}header{padding:16px 14px}}
+
+.panel{background:var(--bg-card);border:1px solid var(--border);border-radius:10px;
+  padding:18px 18px 16px;margin-bottom:18px}
+.panel-title{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--mid);margin-bottom:12px;display:flex;align-items:center;gap:6px}
+
+textarea,select,input[type=text]{
+  border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--paper);color:var(--ink);font-family:inherit;font-size:14px;
+  padding:9px 12px;outline:none;transition:border-color .15s;appearance:none;width:100%}
+textarea{resize:vertical;min-height:68px;line-height:1.5}
+textarea:focus,select:focus,input:focus{border-color:var(--ink)}
+textarea::placeholder,input::placeholder{color:var(--mid)}
+.field-lbl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--mid);margin-bottom:4px}
+.extras-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:10px}
+
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:2px}
+.chip{cursor:pointer;user-select:none;font-size:12.5px;font-weight:500;padding:5px 11px;
+  border-radius:20px;background:var(--chip-off);color:var(--ink);
+  border:1.5px solid transparent;transition:all .12s;line-height:1.3;
+  display:inline-flex;align-items:center;gap:5px}
+.chip:hover{border-color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.badge{display:inline-flex;align-items:center;justify-content:center;
+  background:var(--accent);color:#fff;font-size:11px;font-weight:700;
+  border-radius:12px;min-width:18px;height:18px;padding:0 5px}
+.sec-lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--mid);margin:14px 0 7px;display:flex;align-items:center;gap:8px}
+.sec-lbl::after{content:'';flex:1;height:1px;background:var(--border)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mid)}
+
+.preset-btn{cursor:pointer;background:var(--paper);border:1px solid var(--border);
+  border-radius:var(--radius);padding:9px 12px;font-family:inherit;font-size:13px;
+  font-weight:500;color:var(--ink);text-align:left;width:100%;
+  transition:border-color .12s,background .12s;margin-bottom:6px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px}
+.preset-btn:hover{border-color:var(--ink);background:var(--accent-lo)}
+.ptags{font-size:11px;color:var(--mid);font-weight:400;text-align:right}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:560px){.two-col{grid-template-columns:1fr}}
+
+.gen-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 0}
+.btn-pri{cursor:pointer;background:var(--ink);color:var(--paper);border:none;
+  border-radius:var(--radius);padding:12px 28px;font-family:inherit;font-size:15px;
+  font-weight:700;transition:opacity .15s,transform .1s}
+.btn-pri:hover{opacity:.82}
+.btn-pri:active{transform:scale(.98)}
+.btn-sec{cursor:pointer;background:transparent;color:var(--mid);
+  border:1px solid var(--border);border-radius:var(--radius);
+  padding:11px 20px;font-family:inherit;font-size:14px;
+  transition:color .12s,border-color .12s}
+.btn-sec:hover{color:var(--ink);border-color:var(--ink)}
+
+.out-box{background:var(--bg-card);border:1px solid var(--border);border-radius:10px;
+  padding:20px;margin-top:16px;display:none;font-size:14px;line-height:1.8;
+  color:var(--ink);white-space:pre-wrap;word-break:break-word}
+.out-box .prompt-en{font-family:monospace;font-size:13px;background:var(--paper);
+  border-radius:var(--radius);padding:14px;margin-top:12px;line-height:1.8;border:1px solid var(--border)}
+.out-box .prompt-de{font-size:13.5px;color:var(--mid);margin-top:10px;font-style:italic}
+.copy-row{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.btn-copy{cursor:pointer;background:var(--paper);border:1px solid var(--border);
+  border-radius:var(--radius);padding:8px 16px;font-family:inherit;font-size:13px;
+  font-weight:500;color:var(--ink);transition:border-color .12s}
+.btn-copy:hover{border-color:var(--ink)}
+.btn-copy.copied{color:var(--accent);border-color:var(--accent)}
+.err{font-size:12px;color:#c0392b}
+
+.lang-row{display:flex;gap:6px}
+.info-note{font-size:12px;color:var(--mid);margin-top:10px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Bildprompt Generator</h1>
+  <span class="sub">Kompositionsregeln · KI-Bildprompts</span>
+</header>
+
+<main>
+
+  <div class="panel">
+    <div class="panel-title">Motiv &amp; Details</div>
+    <textarea id="subject" placeholder="Beschreibe dein Motiv … z. B. „Leuchtturm an stürmischer Küste, Abendlicht""></textarea>
+    <div class="extras-grid">
+      <div>
+        <div class="field-lbl">Stil</div>
+        <select id="style">
+          <option value="">– –</option>
+          <option value="cinematic photography">Cinematic</option>
+          <option value="editorial photography">Editorial</option>
+          <option value="fine art photography">Fine Art</option>
+          <option value="documentary photography">Documentary</option>
+          <option value="analog film photography">Analog Film</option>
+          <option value="street photography">Street</option>
+          <option value="portrait photography">Portrait</option>
+          <option value="landscape photography">Landscape</option>
+        </select>
+      </div>
+      <div>
+        <div class="field-lbl">Licht</div>
+        <select id="light">
+          <option value="">– –</option>
+          <option value="golden hour lighting">Golden Hour</option>
+          <option value="blue hour lighting">Blue Hour</option>
+          <option value="harsh midday sun">Mittagssonne</option>
+          <option value="soft overcast diffused light">Diffuses Licht</option>
+          <option value="dramatic stormy light">Sturmlicht</option>
+          <option value="warm candlelight">Kerzenlicht</option>
+          <option value="neon light">Neon</option>
+          <option value="backlight rim light">Gegenlicht</option>
+          <option value="studio softbox lighting">Softbox</option>
+        </select>
+      </div>
+      <div>
+        <div class="field-lbl">Stimmung</div>
+        <select id="mood">
+          <option value="">– –</option>
+          <option value="serene and peaceful">Ruhig / Friedlich</option>
+          <option value="dramatic and intense">Dramatisch</option>
+          <option value="mysterious and moody">Geheimnisvoll</option>
+          <option value="joyful and vibrant">Fröhlich / Lebendig</option>
+          <option value="melancholic and nostalgic">Melancholisch</option>
+          <option value="epic and majestic">Episch / Majestätisch</option>
+          <option value="intimate and tender">Intim / Zart</option>
+          <option value="raw and gritty">Rau / Authentisch</option>
+        </select>
+      </div>
+      <div>
+        <div class="field-lbl">Format</div>
+        <select id="format">
+          <option value="">– –</option>
+          <option value="16:9">16:9 Wide</option>
+          <option value="4:3">4:3 Klassisch</option>
+          <option value="1:1">1:1 Quadrat</option>
+          <option value="9:16">9:16 Hochformat</option>
+          <option value="3:1">3:1 Panorama</option>
+        </select>
+      </div>
+      <div>
+        <div class="field-lbl">Kamera / Optik</div>
+        <select id="camera">
+          <option value="">– –</option>
+          <optgroup label="Objektiv / Brennweite">
+            <option value="14mm ultra-wide lens">14mm Ultra-Weitwinkel</option>
+            <option value="24mm wide-angle lens">24mm Weitwinkel</option>
+            <option value="35mm lens">35mm (Reportage)</option>
+            <option value="50mm standard lens">50mm Standard</option>
+            <option value="85mm portrait lens">85mm Portrait</option>
+            <option value="135mm telephoto lens">135mm Tele</option>
+            <option value="200mm telephoto lens">200mm Tele</option>
+            <option value="400mm super telephoto lens">400mm Super-Tele</option>
+            <option value="macro lens 1:1">Makro 1:1</option>
+            <option value="fisheye lens 8mm">Fisheye 8mm</option>
+            <option value="tilt-shift lens">Tilt-Shift</option>
+          </optgroup>
+          <optgroup label="Blende / Tiefenschärfe">
+            <option value="f/1.2 very shallow depth of field">f/1.2 – extrem wenig Schärfe</option>
+            <option value="f/1.4 shallow depth of field">f/1.4 – sehr wenig Schärfe</option>
+            <option value="f/1.8 shallow depth of field">f/1.8 – wenig Schärfe</option>
+            <option value="f/2.8">f/2.8 – Bokeh</option>
+            <option value="f/8 deep focus">f/8 – tiefe Schärfe</option>
+            <option value="f/16 hyperfocal deep focus">f/16 – maximale Schärfe</option>
+          </optgroup>
+          <optgroup label="Kamera-Body">
+            <option value="shot on Sony A7R V">Sony A7R V</option>
+            <option value="shot on Canon EOS R5">Canon EOS R5</option>
+            <option value="shot on Nikon Z9">Nikon Z9</option>
+            <option value="shot on Fujifilm X-T5">Fujifilm X-T5</option>
+            <option value="shot on Leica M11">Leica M11</option>
+            <option value="shot on Hasselblad X2D">Hasselblad X2D (Mittelformat)</option>
+            <option value="shot on Phase One IQ4">Phase One IQ4 (Mittelformat)</option>
+            <option value="shot on DJI Mavic 3 Pro drone">DJI Mavic 3 (Drohne)</option>
+          </optgroup>
+          <optgroup label="Film / Analog">
+            <option value="shot on 35mm film, Kodak Portra 400">Kodak Portra 400 (35mm)</option>
+            <option value="shot on 35mm film, Kodak Ektar 100">Kodak Ektar 100 (35mm)</option>
+            <option value="shot on 35mm film, Fujifilm Velvia 50">Fuji Velvia 50 – Dia</option>
+            <option value="shot on 35mm film, Ilford HP5">Ilford HP5 – S/W</option>
+            <option value="shot on medium format film">Mittelformat-Film</option>
+            <option value="shot on large format 4x5 film">Großformat 4×5</option>
+            <option value="Polaroid instant film">Polaroid</option>
+            <option value="expired film, lo-fi grain">Abgelaufener Film</option>
+          </optgroup>
+        </select>
+      </div>
+      <div>
+        <div class="field-lbl">Farb-Palette</div>
+        <select id="color">
+          <option value="">– –</option>
+          <option value="warm earthy tones">Warm / Erdig</option>
+          <option value="cool desaturated palette">Kühl / Entsättigt</option>
+          <option value="high contrast black and white">Schwarz-Weiß</option>
+          <option value="vibrant saturated colors">Knallig / Gesättigt</option>
+          <option value="muted pastel tones">Pastell / Gedämpft</option>
+          <option value="monochromatic color scheme">Monochrom</option>
+          <option value="rich teal and orange color grade">Teal &amp; Orange</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Kompositionsregeln <span class="badge" id="selCount">0</span></div>
+    <div class="legend">
+      <div class="leg-item"><div class="dot" style="background:#4a9b6e"></div>Klassisch</div>
+      <div class="leg-item"><div class="dot" style="background:#3b7bbf"></div>Fortgeschritten</div>
+      <div class="leg-item"><div class="dot" style="background:#c85a1e"></div>Füllung &amp; Perspektive</div>
+      <div class="leg-item"><div class="dot" style="background:#9356b0"></div>Experimentell</div>
+    </div>
+    <div class="sec-lbl">Klassische Grundregeln (1–5)</div>
+    <div class="chip-row" id="chips-k"></div>
+    <div class="sec-lbl">Fortgeschrittene Komposition (6–10)</div>
+    <div class="chip-row" id="chips-f"></div>
+    <div class="sec-lbl">Füllung &amp; Perspektive (11–14)</div>
+    <div class="chip-row" id="chips-p"></div>
+    <div class="sec-lbl">Experimentell &amp; Künstlerisch (15–18)</div>
+    <div class="chip-row" id="chips-e"></div>
+  </div>
+
+  <div class="two-col">
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-title">Kombinations-Presets</div>
+      <button class="preset-btn" data-p='["ruleOfThirds","leadingLines","negativeSpace"]'>
+        <span>Minimalistische Kunst</span><span class="ptags">Drittel · Führende Linien · Negativraum</span>
+      </button>
+      <button class="preset-btn" data-p='["centered","frameInFrame","shallowDOF"]'>
+        <span>Intimes Porträt</span><span class="ptags">Zentriert · Rahmen · Tiefenschärfe</span>
+      </button>
+      <button class="preset-btn" data-p='["diagonal","leadingLines","wideShot"]'>
+        <span>Dynamische Action</span><span class="ptags">Diagonale · Führende Linien · Totale</span>
+      </button>
+      <button class="preset-btn" data-p='["goldenRatio","horizon","wideShot"]'>
+        <span>Majestätische Landschaft</span><span class="ptags">Goldener Schnitt · Horizont · Totale</span>
+      </button>
+      <button class="preset-btn" data-p='["centered","isolation","fillFrame"]'>
+        <span>Produktfoto</span><span class="ptags">Zentriert · Isolation · Fill Frame</span>
+      </button>
+    </div>
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-title">Prompt-Sprache</div>
+      <p class="info-note" style="margin-bottom:12px">Englisch liefert bei allen KI-Bildgeneratoren die besten Ergebnisse.</p>
+      <div class="lang-row">
+        <div class="chip on" id="langEN" onclick="setLang('en')"><span class="dot" style="background:#4a9b6e"></span>Englisch</div>
+        <div class="chip" id="langDE" onclick="setLang('de')"><span class="dot" style="background:#3b7bbf"></span>Deutsch</div>
+      </div>
+      <p class="info-note" style="margin-top:14px">Tipp: Mit den Buttons direkt in ChatGPT oder Gemini öffnen – oder Prompt kopieren und einfügen.</p>
+    </div>
+  </div>
+
+  <div class="gen-row">
+    <button class="btn-pri" onclick="generate()">✦ Prompt generieren</button>
+    <button class="btn-sec" onclick="clearAll()">Zurücksetzen</button>
+    <span class="err" id="errMsg"></span>
+  </div>
+
+  <div class="out-box" id="outBox"></div>
+  <div class="copy-row" id="copyRow" style="display:none">
+    <button class="btn-copy" id="btnGemini" onclick="openGemini()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style="vertical-align:middle;margin-right:5px"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="#4285F4"/><path d="M12 4.5c-1.93 0-3.68.78-4.95 2.05L12 12l4.95-5.45A6.96 6.96 0 0012 4.5z" fill="#EA4335"/><path d="M4.5 12c0 1.93.78 3.68 2.05 4.95L12 12 6.55 7.05A6.96 6.96 0 004.5 12z" fill="#FBBC05"/><path d="M12 19.5c1.93 0 3.68-.78 4.95-2.05L12 12l-5.45 4.95A6.96 6.96 0 0012 19.5z" fill="#34A853"/><path d="M19.5 12c0-1.93-.78-3.68-2.05-4.95L12 12l5.45 4.95A6.96 6.96 0 0019.5 12z" fill="#4285F4"/></svg>
+      In Gemini öffnen
+    </button>
+    <button class="btn-copy" id="btnChatGPT" onclick="openChatGPT()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-right:5px"><path d="M22.28 9.28a5.76 5.76 0 00-.49-4.73 5.83 5.83 0 00-6.27-2.8A5.76 5.76 0 0011.28 0a5.83 5.83 0 00-5.56 4.04 5.76 5.76 0 00-3.84 2.8 5.83 5.83 0 00.72 6.84 5.76 5.76 0 00.49 4.73 5.83 5.83 0 006.27 2.8A5.76 5.76 0 0012.72 24a5.83 5.83 0 005.57-4.04 5.76 5.76 0 003.84-2.8 5.83 5.83 0 00-.85-7.88zM12.72 22.4a4.32 4.32 0 01-2.77-1c.04-.02.1-.05.14-.08l4.6-2.66a.75.75 0 00.38-.65v-6.5l1.94 1.12a.07.07 0 01.04.05v5.38a4.34 4.34 0 01-4.33 4.34zm-9.3-3.98a4.32 4.32 0 01-.52-2.9c.04.02.1.06.14.08l4.6 2.66a.75.75 0 00.75 0l5.62-3.25v2.24a.07.07 0 01-.03.06L9.4 20.06a4.34 4.34 0 01-6-1.64zm-1.2-10.06A4.32 4.32 0 014.5 6.1l.01.16v5.32a.75.75 0 00.38.65l5.62 3.25-1.94 1.12a.07.07 0 01-.07 0L3.97 13.9a4.34 4.34 0 01-.75-5.54zm15.94 3.73l-5.62-3.25 1.94-1.12a.07.07 0 01.07 0l4.53 2.62a4.34 4.34 0 01-.67 7.82v-.16V12.4a.75.75 0 00-.25-.31zm1.93-2.9c-.04-.02-.1-.06-.14-.08l-4.6-2.66a.75.75 0 00-.75 0L9 10.7V8.46a.07.07 0 01.03-.06l4.53-2.62a4.34 4.34 0 016.53 4.49zM8.08 12.97L6.14 11.85a.07.07 0 01-.04-.05V6.42a4.34 4.34 0 017.1-3.33c-.04.02-.1.05-.14.08l-4.6 2.66a.75.75 0 00-.38.65v6.49zm1.05-2.27L12 9.06l2.87 1.64v3.28L12 15.62l-2.87-1.64V10.7z"/></svg>
+      In ChatGPT öffnen
+    </button>
+    <button class="btn-copy" id="btnPlain" onclick="copyPrompt('plain')">Prompt kopieren</button>
+  </div>
+
+</main>
+
+<script>
+// ── COMPOSITION DATA ──────────────────────────────────────────────────────────
+const COMP = {
+  k: { color:'#4a9b6e', items:[
+    {id:'ruleOfThirds',   de:'Drittel-Regel',          en:'rule of thirds composition, subject placed at one of the four intersection points of a 3×3 grid'},
+    {id:'centered',       de:'Zentriert',               en:'perfectly centered symmetrical composition, subject placed exactly in the middle of the frame'},
+    {id:'goldenRatio',    de:'Goldener Schnitt',         en:'golden ratio / phi spiral composition, eye naturally follows the spiral toward the main subject'},
+    {id:'horizon',        de:'Horizontlinie',            en:'horizon deliberately placed in the lower or upper third of the frame, never centered'},
+    {id:'leadingLines',   de:'Führende Linien',          en:'strong leading lines — roads, fences, rivers — guiding the eye directly to the main subject'},
+  ]},
+  f: { color:'#3b7bbf', items:[
+    {id:'frameInFrame',   de:'Rahmen im Rahmen',         en:'frame within a frame — using doors, windows, trees or arches to naturally frame the subject and add depth'},
+    {id:'negativeSpace',  de:'Negativraum',              en:'generous negative space surrounding the subject, minimalist and elegant, letting the subject breathe'},
+    {id:'symmetry',       de:'Symmetrie / Spiegelung',   en:'perfect bilateral symmetry or water mirror reflection, serene, balanced and majestic'},
+    {id:'diagonal',       de:'Diagonale',                en:'strong diagonal composition — subjects or lines running diagonally across the frame, creating dynamic tension'},
+    {id:'triangle',       de:'Dreieckskomposition',      en:'triangular composition with three visual focal points forming a stable, harmonious triangle'},
+  ]},
+  p: { color:'#c85a1e', items:[
+    {id:'fillFrame',      de:'Fill the Frame',           en:'subject fills the entire frame, no background visible, extremely close and detailed, intimate and intense'},
+    {id:'shallowDOF',     de:'Tiefenschärfe / Bokeh',    en:'shallow depth of field, sharp in-focus foreground subject, smooth creamy bokeh background'},
+    {id:'wideShot',       de:'Totale / Wide Shot',       en:'wide establishing shot showing the full environment and surrounding atmosphere'},
+    {id:'closeUp',        de:'Close-Up / Detailaufnahme',en:'extreme close-up capturing intimate texture, fine detail and surface quality'},
+  ]},
+  e: { color:'#9356b0', items:[
+    {id:'birdsEye',       de:"Bird's Eye View",          en:"bird's eye view, shot directly from above, flat-lay overhead perspective"},
+    {id:'wormsEye',       de:"Worm's Eye View",          en:"worm's eye view, camera pointing sharply upward, making the subject appear towering and powerful"},
+    {id:'unusualCrop',    de:'Ungewöhnlicher Schnitt',   en:'unconventional crop with intentionally cut-off edges, subject partially at the frame border, modern and artistic'},
+    {id:'isolation',      de:'Isolation on White',       en:'subject isolated on a clean white or neutral seamless background, product photography studio style'},
+  ]},
+};
+
+// English sentence templates per composition rule
+const TEMPLATES = {
+  ruleOfThirds:   s => `${s}, composed using the rule of thirds with the subject placed at the intersection of the thirds grid`,
+  centered:       s => `${s}, perfectly centered in the frame with strong symmetrical composition`,
+  goldenRatio:    s => `${s}, arranged according to the golden ratio, the eye following a natural spiral toward the subject`,
+  horizon:        s => `${s}, horizon placed in the lower third of the frame to emphasize the sky and atmosphere`,
+  leadingLines:   s => `${s}, with strong leading lines drawing the eye directly toward the subject`,
+  frameInFrame:   s => `${s}, naturally framed within an architectural or natural element, adding layers and depth`,
+  negativeSpace:  s => `${s}, surrounded by generous negative space, minimalist and elegantly sparse`,
+  symmetry:       s => `${s}, captured with perfect bilateral symmetry`,
+  diagonal:       s => `${s}, dynamic diagonal lines cutting across the frame creating tension and energy`,
+  triangle:       s => `${s}, three visual elements forming a stable triangular composition`,
+  fillFrame:      s => `${s}, filling the entire frame with no background, extreme closeness revealing every detail`,
+  shallowDOF:     s => `${s}, shot with shallow depth of field — sharp subject, silky smooth bokeh background`,
+  wideShot:       s => `${s}, wide establishing shot capturing the full scale of the environment`,
+  closeUp:        s => `${s}, extreme close-up revealing intimate textures and fine surface detail`,
+  birdsEye:       s => `${s}, photographed from directly overhead in a flat-lay bird's eye view`,
+  wormsEye:       s => `${s}, shot from a low worm's eye view angle looking sharply upward`,
+  unusualCrop:    s => `${s}, with a bold unconventional crop cutting the subject at the edge of the frame`,
+  isolation:      s => `${s}, isolated on a clean white seamless background, studio product photography`,
+};
+
+// German equivalents
+const TEMPLATES_DE = {
+  ruleOfThirds:   s => `${s}, nach der Drittel-Regel komponiert mit dem Motiv an einem Schnittpunkt des Rasters`,
+  centered:       s => `${s}, perfekt mittig im Bild mit starker symmetrischer Komposition`,
+  goldenRatio:    s => `${s}, nach dem Goldenen Schnitt arrangiert, das Auge folgt einer natürlichen Spirale`,
+  horizon:        s => `${s}, Horizont im unteren Bilddrittel für maximale Wirkung der Atmosphäre`,
+  leadingLines:   s => `${s}, mit starken führenden Linien die das Auge direkt zum Motiv leiten`,
+  frameInFrame:   s => `${s}, das Motiv natürlich durch ein architektonisches oder natürliches Element gerahmt`,
+  negativeSpace:  s => `${s}, umgeben von großzügigem Negativraum, minimalistisch und elegant`,
+  symmetry:       s => `${s}, mit perfekter bilateraler Symmetrie aufgenommen`,
+  diagonal:       s => `${s}, dynamische Diagonalen durchschneiden das Bild und erzeugen Spannung`,
+  triangle:       s => `${s}, drei visuelle Elemente bilden eine stabile Dreieckskomposition`,
+  fillFrame:      s => `${s}, füllt den gesamten Bildrahmen aus, kein Hintergrund sichtbar, extrem nah`,
+  shallowDOF:     s => `${s}, mit geringer Tiefenschärfe aufgenommen – scharfes Motiv, weiches Bokeh`,
+  wideShot:       s => `${s}, Totale die das volle Ausmaß der Umgebung zeigt`,
+  closeUp:        s => `${s}, Nahaufnahme die intime Texturen und feine Details enthüllt`,
+  birdsEye:       s => `${s}, aus der Vogelperspektive direkt von oben fotografiert`,
+  wormsEye:       s => `${s}, aus der Froschperspektive steil nach oben fotografiert`,
+  unusualCrop:    s => `${s}, mit gewagtem ungewöhnlichem Anschnitt am Bildrand`,
+  isolation:      s => `${s}, freigestellt auf weißem neutralen Hintergrund, Produktfoto-Studio-Stil`,
+};
+
+let selected = new Set();
+let lang = 'en';
+let currentPrompt = '';
+
+// ── BUILD CHIPS ───────────────────────────────────────────────────────────────
+function buildChips(){
+  const map = {k:'chips-k',f:'chips-f',p:'chips-p',e:'chips-e'};
+  for(const [cat, {color, items}] of Object.entries(COMP)){
+    const container = document.getElementById(map[cat]);
+    items.forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'chip';
+      el.id = 'chip-' + item.id;
+      el.innerHTML = `<span class="dot" style="background:${color}"></span>${item.de}`;
+      el.onclick = () => toggle(item.id, el);
+      container.appendChild(el);
+    });
+  }
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ids = JSON.parse(btn.dataset.p);
+      selected.clear();
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+      ids.forEach(id => { selected.add(id); const el=document.getElementById('chip-'+id); if(el) el.classList.add('on'); });
+      document.getElementById('selCount').textContent = selected.size;
+    });
+  });
+}
+
+function toggle(id, el){
+  if(selected.has(id)){ selected.delete(id); el.classList.remove('on'); }
+  else { selected.add(id); el.classList.add('on'); }
+  document.getElementById('selCount').textContent = selected.size;
+}
+
+function setLang(l){
+  lang = l;
+  document.getElementById('langEN').classList.toggle('on', l==='en');
+  document.getElementById('langDE').classList.toggle('on', l==='de');
+}
+
+// ── GENERATE ──────────────────────────────────────────────────────────────────
+function generate(){
+  const subject = document.getElementById('subject').value.trim();
+  const errEl = document.getElementById('errMsg');
+  if(!subject){ errEl.textContent = '⚠ Bitte zuerst ein Motiv eingeben.'; return; }
+  errEl.textContent = '';
+
+  const styleVal = document.getElementById('style').value;
+  const lightVal = document.getElementById('light').value;
+  const moodVal  = document.getElementById('mood').value;
+  const formatVal= document.getElementById('format').value;
+  const cameraVal= document.getElementById('camera').value.trim();
+  const colorVal = document.getElementById('color').value;
+
+  const tmpl = lang === 'en' ? TEMPLATES : TEMPLATES_DE;
+
+  // Collect all selected IDs in order
+  const orderedAll = [];
+  for(const {items} of Object.values(COMP)) items.forEach(i => { if(selected.has(i.id)) orderedAll.push(i.id); });
+
+  let prompt = '';
+
+  if(lang === 'en'){
+    // Build English prompt
+    if(orderedAll.length === 0){
+      // No composition selected – simple descriptive prompt
+      prompt = subject;
+    } else if(orderedAll.length === 1){
+      prompt = tmpl[orderedAll[0]](subject);
+    } else {
+      // First rule shapes the base sentence, others are appended as modifiers
+      prompt = tmpl[orderedAll[0]](subject);
+      const rest = orderedAll.slice(1).map(id => {
+        // Extract the compositional modifier phrase only (without subject prefix)
+        const full = tmpl[id](subject);
+        return full.replace(subject + ', ', '').replace(subject + ' ', '');
+      });
+      prompt += ', ' + rest.join(', ');
+    }
+
+    // Append extras
+    const extras = [styleVal, lightVal, moodVal, colorVal, cameraVal].filter(Boolean);
+    if(extras.length) prompt += ', ' + extras.join(', ');
+    if(formatVal) prompt += `, aspect ratio ${formatVal}`;
+    prompt += ', highly detailed, professional photography, 8K';
+
+  } else {
+    // German prompt
+    if(orderedAll.length === 0){
+      prompt = subject;
+    } else if(orderedAll.length === 1){
+      prompt = tmpl[orderedAll[0]](subject);
+    } else {
+      prompt = tmpl[orderedAll[0]](subject);
+      const rest = orderedAll.slice(1).map(id => {
+        const full = tmpl[id](subject);
+        return full.replace(subject + ', ', '').replace(subject + ' ', '');
+      });
+      prompt += ', ' + rest.join(', ');
+    }
+
+    // German style labels
+    const styleDE = { 'cinematic photography':'Kino-Fotografie','editorial photography':'Editorial-Fotografie','fine art photography':'Kunstfotografie','documentary photography':'Dokumentarfotografie','analog film photography':'Analog-Fotografie','street photography':'Straßenfotografie','portrait photography':'Porträtfotografie','landscape photography':'Landschaftsfotografie' };
+    const lightDE = { 'golden hour lighting':'Goldene-Stunde-Licht','blue hour lighting':'Blaue-Stunde-Licht','harsh midday sun':'harte Mittagssonne','soft overcast diffused light':'weiches diffuses Licht','dramatic stormy light':'dramatisches Sturmlicht','warm candlelight':'warmes Kerzenlicht','neon light':'Neon-Licht','backlight rim light':'Gegenlicht','studio softbox lighting':'Studio-Softbox-Licht' };
+    const moodDE = { 'serene and peaceful':'ruhig und friedlich','dramatic and intense':'dramatisch und intensiv','mysterious and moody':'geheimnisvoll','joyful and vibrant':'fröhlich und lebendig','melancholic and nostalgic':'melancholisch und nostalgisch','epic and majestic':'episch und majestätisch','intimate and tender':'intim und zart','raw and gritty':'roh und authentisch' };
+    const colorDE = { 'warm earthy tones':'warme Erdtöne','cool desaturated palette':'kühle entsättigte Palette','high contrast black and white':'Schwarz-Weiß mit hohem Kontrast','vibrant saturated colors':'kräftige gesättigte Farben','muted pastel tones':'gedämpfte Pastelltöne','monochromatic color scheme':'monochromes Farbschema','rich teal and orange color grade':'Teal- und Orange-Farbgebung' };
+
+    const extras = [styleDE[styleVal]||styleVal, lightDE[lightVal]||lightVal, moodDE[moodVal]||moodVal, colorDE[colorVal]||colorVal, cameraVal].filter(Boolean);
+    if(extras.length) prompt += ', ' + extras.join(', ');
+    if(formatVal) prompt += `, Seitenverhältnis ${formatVal}`;
+    prompt += ', hochdetailliert, professionelle Fotografie';
+  }
+
+  // Clean up double commas and spaces
+  prompt = prompt.replace(/,\s*,/g, ',').replace(/\s+/g, ' ').trim();
+
+  currentPrompt = prompt;
+
+  // Show output
+  const outBox = document.getElementById('outBox');
+  outBox.style.display = 'block';
+  outBox.textContent = prompt;
+  document.getElementById('copyRow').style.display = 'flex';
+}
+
+// ── COPY ─────────────────────────────────────────────────────────────────────
+function copyPrompt(){
+  if(!currentPrompt) return;
+  navigator.clipboard.writeText(currentPrompt).then(() => {
+    const btn = document.getElementById('btnPlain');
+    const orig = btn.textContent;
+    btn.textContent = '✓ Kopiert!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+// ── OPEN IN CHATGPT ───────────────────────────────────────────────────────────
+function openChatGPT(){
+  if(!currentPrompt) return;
+  const prompt = 'Generate an image based on this prompt:\n\n' + currentPrompt;
+  window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt), '_blank');
+  const btn = document.getElementById('btnChatGPT');
+  const orig = btn.innerHTML;
+  btn.textContent = '✓ Wird geöffnet …';
+  btn.classList.add('copied');
+  setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('copied'); }, 2000);
+}
+
+// ── OPEN IN GEMINI ────────────────────────────────────────────────────────────
+function openGemini(){
+  if(!currentPrompt) return;
+  const prompt = 'Generate an image based on this prompt:\n\n' + currentPrompt;
+  window.open('https://gemini.google.com/app?q=' + encodeURIComponent(prompt), '_blank');
+  const btn = document.getElementById('btnGemini');
+  const orig = btn.innerHTML;
+  btn.textContent = '✓ Wird geöffnet …';
+  btn.classList.add('copied');
+  setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('copied'); }, 2000);
+}
+
+// ── CLEAR ─────────────────────────────────────────────────────────────────────
+function clearAll(){
+  selected.clear();
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+  document.getElementById('selCount').textContent = '0';
+  document.getElementById('subject').value = '';
+  ['style','light','mood','format','color'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('camera').value = '';
+  document.getElementById('outBox').style.display = 'none';
+  document.getElementById('outBox').textContent = '';
+  document.getElementById('copyRow').style.display = 'none';
+  document.getElementById('errMsg').textContent = '';
+  currentPrompt = '';
+}
+
+buildChips();
+</script>
+</body>
+</html>
